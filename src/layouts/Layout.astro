@@ -8,7 +8,7 @@ const { title, description = 'Genera tonos puros de cualquier frecuencia directa
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const path = Astro.url.pathname.replace(/\/$/, '');
 const pageUrl = new URL(Astro.url.pathname, Astro.site).href;
-const ogImage = new URL(`${base}/og.png`, Astro.site).href;
+const ogImage = new URL(`${base}/og-v2.png`, Astro.site).href;
 const links = [
   { href: `${base}/`, label: 'Tono simple', active: path === base || path === `${base}/index.html` },
   { href: `${base}/multiple/`, label: 'Múltiples tonos', active: path.startsWith(`${base}/multiple`) },
@@ -21,9 +21,9 @@ const links = [
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} />
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>〰️</text></svg>" />
+    <link rel="icon" href={`${base}/favicon.svg`} type="image/svg+xml" />
     <link rel="manifest" href={`${base}/manifest.webmanifest`} />
-    <link rel="apple-touch-icon" href={`${base}/icon-192.png`} />
+    <link rel="apple-touch-icon" href={`${base}/apple-touch-icon.png`} />
     <meta name="theme-color" content="#0f1218" />
     <title>{title}</title>
     <link rel="canonical" href={pageUrl} />
