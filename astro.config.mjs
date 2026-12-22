@@ -7,5 +7,7 @@ export default defineConfig({
   // Conserva los espacios entre palabras y etiquetas (Astro 7 los elimina por defecto)
   compressHTML: true,
   integrations: [serviceWorker()],
-  site: 'https://tone-generator-3n8.pages.dev',
+  site: 'https://kadmiel.cl',
+  // Se publica en kadmiel.cl/tone-generator (ver worker/ y public/_redirects)
+  base: '/tone-generator',
 });

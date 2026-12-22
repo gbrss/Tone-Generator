@@ -209,6 +209,12 @@ El build es **100 % estático** (`dist/`), así que se puede publicar en cualqui
 - **Build command:** `npm run build`
 - **Build output directory:** `dist`
 
+### kadmiel.cl/tone-generator
+
+El sitio se compila con `base: '/tone-generator'`. El Worker `kadmiel-tone-generator` ([worker/kadmiel-proxy.js](worker/kadmiel-proxy.js)) tiene las rutas `kadmiel.cl/tone-generator*` y `www.kadmiel.cl/tone-generator*`, y trae el contenido desde Cloudflare Pages. Cada push se publica en ambas direcciones; solo hay que volver a desplegar el Worker si cambia su código.
+
+La versión de Node se define en `.node-version` (no uses la variable `NODE_VERSION` en Cloudflare, porque la reemplaza).
+
 ### Netlify / Vercel
 
 - **Build command:** `npm run build`

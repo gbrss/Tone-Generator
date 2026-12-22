@@ -46,7 +46,7 @@ export default function serviceWorker() {
         for (const entry of entries.filter((e) => e.isFile())) {
           const path = join(entry.parentPath, entry.name);
           const name = relative(root, path).split(sep).join('/');
-          if (name === 'sw.js' || name === 'og.png' || name.startsWith('_headers')) continue;
+          if (name === 'sw.js' || name === 'og.png' || name.startsWith('_')  && !name.startsWith('_astro/')) continue;
           files.push({ name, content: await readFile(path) });
         }
         files.sort((a, b) => a.name.localeCompare(b.name));

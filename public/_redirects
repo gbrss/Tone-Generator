@@ -1,0 +1,2 @@
+# Permite que las rutas con /tone-generator/ funcionen también en pages.dev
+/tone-generator/* /:splat 200
