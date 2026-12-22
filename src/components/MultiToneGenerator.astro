@@ -2,9 +2,10 @@
 // Generador de múltiples tonos (Web Audio API).
 // Cada tono tiene: frecuencia, onda, volumen, balance (izq/der) y encendido/apagado.
 import Visualizer from './Visualizer.astro';
+import '../styles/controls.css';
 ---
 
-<section class="multi" aria-label="Generador de múltiples tonos">
+<section class="multi card" aria-label="Generador de múltiples tonos">
   <div class="toolbar">
     <button id="toggle-all" class="btn play" type="button" aria-pressed="false">
       <span class="icon" aria-hidden="true">▶</span>
@@ -24,6 +25,34 @@ import Visualizer from './Visualizer.astro';
 
   <div id="tones" class="tones" role="list"></div>
   <p id="empty" class="empty" hidden>No hay tonos. Usa «Agregar tono» para crear uno.</p>
+
+  <details class="tool">
+    <summary>Batido y binaural</summary>
+    <div class="tool-row">
+      <label>Frecuencia base (Hz)<input id="beat-base" type="text" inputmode="decimal" value="200" /></label>
+      <label>Diferencia (Hz)<input id="beat-diff" type="text" inputmode="decimal" value="10" /></label>
+      <button id="beat" class="btn" type="button">Crear batido</button>
+      <button id="binaural" class="btn" type="button">Crear binaural</button>
+    </div>
+    <p class="tool-note">Reemplaza los tonos actuales por dos. En el binaural va uno a cada oído: úsalo con audífonos.</p>
+  </details>
+
+  <details class="tool">
+    <summary>Descargar la mezcla (WAV)</summary>
+    <div class="tool-row">
+      <label>Duración
+        <select id="wav-time">
+          <option value="5">5 s</option>
+          <option value="10" selected>10 s</option>
+          <option value="30">30 s</option>
+          <option value="60">60 s</option>
+          <option value="300">5 min</option>
+        </select>
+      </label>
+      <button id="wav" class="btn" type="button">Descargar WAV</button>
+    </div>
+    <p class="tool-note">Incluye los tonos encendidos (o todos, si están apagados), en estéreo.</p>
+  </details>
 
   <p class="hint">
     Atajos: <kbd>Espacio</kbd> reproducir/detener todos · En el campo de frecuencia:
@@ -78,33 +107,7 @@ import Visualizer from './Visualizer.astro';
 </template>
 
 <style>
-  .multi {
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 20px;
-    display: grid;
-    gap: 16px;
-  }
-
-  .btn {
-    appearance: none; cursor: pointer;
-    background: var(--panel-2); color: var(--text);
-    border: 1px solid var(--border); border-radius: 10px;
-    padding: 10px 16px; font: inherit; font-weight: 500;
-    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-    transition: background 0.12s, border-color 0.12s, transform 0.05s;
-    user-select: none;
-  }
-  .btn:hover:not(:disabled) { border-color: var(--accent); }
-  .btn:active:not(:disabled) { transform: translateY(1px); }
-  .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
-  .btn.play {
-    background: var(--accent-2); border-color: var(--accent-2); color: #fff;
-    min-width: 190px; font-size: 1.05rem; padding: 12px 20px;
-  }
-  .btn.play[aria-pressed='true'] { background: #c0392b; border-color: #c0392b; }
+  .btn.play { min-width: 190px; font-size: 1.05rem; padding: 12px 20px; }
 
   .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
   .master { display: flex; align-items: center; gap: 10px; margin-left: auto; min-width: 240px; }
@@ -112,7 +115,8 @@ import Visualizer from './Visualizer.astro';
   .master input { flex: 1; }
   .master output { min-width: 44px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
 
-  input[type='range'] { accent-color: var(--accent); height: 28px; cursor: pointer; width: 100%; }
+  input[type='range'] { width: 100%; }
+  .tool-row input[type='checkbox'] { width: auto; }
 
   .tones { display: grid; gap: 12px; }
   .tone {
@@ -158,12 +162,6 @@ import Visualizer from './Visualizer.astro';
   .slider-line output { min-width: 56px; text-align: right; font-size: 0.85rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 
   .empty { margin: 0; text-align: center; color: var(--muted); padding: 16px 0; }
-  .hint { margin: 0; font-size: 0.82rem; color: var(--muted); }
-  .sr-only {
-    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
-    overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
-  }
-
   @media (max-width: 860px) {
     .tone {
       grid-template-columns: 30px 1fr 44px;
@@ -181,7 +179,11 @@ import Visualizer from './Visualizer.astro';
 <script>
   import { initVisualizer } from '../lib/visualizer';
 
-  type Wave = 'sine' | 'square' | 'sawtooth' | 'triangle';
+  import {
+    MAX_F, type Wave,
+    clampFreq, createAnalyser, formatFreq, freqToSlider, isWave, parseFreq, round3, sliderToFreq, volumeToGain,
+  } from '../lib/audio';
+  import { downloadWav } from '../lib/wav';
 
   interface ToneUI {
     idx: HTMLElement;
@@ -210,10 +212,6 @@ import Visualizer from './Visualizer.astro';
     panner: StereoPannerNode | null;
   }
 
-  const WAVES: Wave[] = ['sine', 'square', 'sawtooth', 'triangle'];
-  const MIN_F = 1;
-  const MAX_F = 22000;
-  const SLIDER_MAX = 1000;
   const MAX_TONES = 16;
   const DEFAULT_VOL = 72;
 
@@ -238,15 +236,7 @@ import Visualizer from './Visualizer.astro';
   let nextId = 1;
   let masterVal = 27;
 
-  // ---------- utilidades ----------
-  const clamp = (f: number) => Math.min(MAX_F, Math.max(MIN_F, f));
-  const round3 = (f: number) => Math.round(f * 1000) / 1000;
-  const fmt = (f: number) => String(round3(f));
-  const sliderToFreq = (p: number) => MIN_F * Math.pow(MAX_F / MIN_F, p / SLIDER_MAX);
-  const freqToSlider = (f: number) => (SLIDER_MAX * Math.log(f / MIN_F)) / Math.log(MAX_F / MIN_F);
-  const volToGain = (v: number) => Math.pow(v / 100, 2);
   const panLabel = (p: number) => (p === 0 ? 'Centro' : p < 0 ? `Izq ${-p}%` : `Der ${p}%`);
-  const isWave = (w: string): w is Wave => (WAVES as string[]).includes(w);
 
   // ---------- audio ----------
   let ctx: AudioContext | null = null;
@@ -258,14 +248,10 @@ import Visualizer from './Visualizer.astro';
     if (!ctx) {
       ctx = new AudioContext();
       master = ctx.createGain();
-      master.gain.value = volToGain(masterVal);
+      master.gain.value = volumeToGain(masterVal);
       // Compresor al final de la cadena: evita saturación cuando se suman muchos tonos.
       const comp = ctx.createDynamicsCompressor();
-      analyser = ctx.createAnalyser();
-      analyser.fftSize = 8192;
-      analyser.smoothingTimeConstant = 0.8;
-      analyser.minDecibels = -100;
-      analyser.maxDecibels = -10;
+      analyser = createAnalyser(ctx);
       // El gráfico toma la mezcla antes del volumen general para que la onda se vea bien.
       mix = ctx.createGain();
       mix.connect(analyser);
@@ -291,7 +277,7 @@ import Visualizer from './Visualizer.astro';
     gain.connect(panner);
     panner.connect(mix!);
     osc.start();
-    gain.gain.setTargetAtTime(volToGain(t.vol), c.currentTime, 0.015);
+    gain.gain.setTargetAtTime(volumeToGain(t.vol), c.currentTime, 0.015);
     t.osc = osc;
     t.gain = gain;
     t.panner = panner;
@@ -315,7 +301,7 @@ import Visualizer from './Visualizer.astro';
   // ---------- estado / UI ----------
   function renderTone(t: Tone, skip?: 'fInput' | 'fSlider') {
     const { ui } = t;
-    if (skip !== 'fInput') ui.fInput.value = fmt(t.freq);
+    if (skip !== 'fInput') ui.fInput.value = formatFreq(t.freq);
     if (skip !== 'fSlider') ui.fSlider.value = String(Math.round(freqToSlider(t.freq)));
     ui.wave.value = t.wave;
     ui.vol.value = String(t.vol);
@@ -342,7 +328,7 @@ import Visualizer from './Visualizer.astro';
   }
 
   function serialize(): string {
-    const list = tones.map((t) => [fmt(t.freq), t.wave, t.vol, t.pan].join('_')).join('~');
+    const list = tones.map((t) => [formatFreq(t.freq), t.wave, t.vol, t.pan].join('_')).join('~');
     return `#m=${masterVal}&t=${list}`;
   }
 
@@ -365,7 +351,7 @@ import Visualizer from './Visualizer.astro';
 
   function setFreq(t: Tone, f: number, source?: 'fInput' | 'fSlider') {
     if (!Number.isFinite(f)) return;
-    t.freq = round3(clamp(f));
+    t.freq = round3(clampFreq(f));
     renderTone(t, source);
     if (t.osc && ctx) t.osc.frequency.setTargetAtTime(t.freq, ctx.currentTime, 0.01);
     updateHash();
@@ -393,7 +379,7 @@ import Visualizer from './Visualizer.astro';
     };
     const t: Tone = {
       id: nextId++,
-      freq: round3(clamp(init.freq ?? 432)),
+      freq: round3(clampFreq(init.freq ?? 432)),
       wave: init.wave ?? 'sine',
       vol: init.vol ?? DEFAULT_VOL,
       pan: init.pan ?? 0,
@@ -409,10 +395,10 @@ import Visualizer from './Visualizer.astro';
 
     ui.fSlider.addEventListener('input', () => setFreq(t, sliderToFreq(Number(ui.fSlider.value)), 'fSlider'));
     ui.fInput.addEventListener('input', () => {
-      const f = parseFloat(ui.fInput.value.replace(',', '.'));
+      const f = parseFreq(ui.fInput.value);
       if (Number.isFinite(f) && f > 0) setFreq(t, f, 'fInput');
     });
-    ui.fInput.addEventListener('blur', () => { ui.fInput.value = fmt(t.freq); });
+    ui.fInput.addEventListener('blur', () => { ui.fInput.value = formatFreq(t.freq); });
     ui.fInput.addEventListener('focus', () => ui.fInput.select());
     ui.fInput.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') { ui.fInput.blur(); return; }
@@ -435,7 +421,7 @@ import Visualizer from './Visualizer.astro';
     ui.vol.addEventListener('input', () => {
       t.vol = Number(ui.vol.value);
       ui.volOut.textContent = `${t.vol}%`;
-      if (t.gain && ctx) t.gain.gain.setTargetAtTime(volToGain(t.vol), ctx.currentTime, 0.015);
+      if (t.gain && ctx) t.gain.gain.setTargetAtTime(volumeToGain(t.vol), ctx.currentTime, 0.015);
       updateHash();
     });
 
@@ -491,11 +477,60 @@ import Visualizer from './Visualizer.astro';
     }
   });
 
+  // ---------- batido / binaural ----------
+  function createPair(binaural: boolean) {
+    const base = parseFreq($<HTMLInputElement>('beat-base').value);
+    const diff = parseFreq($<HTMLInputElement>('beat-diff').value);
+    if (!Number.isFinite(base) || base <= 0 || !Number.isFinite(diff)) return;
+    const wasOn = tones.some((t) => t.on);
+    tones.splice(0).forEach((t) => { stopTone(t); t.el.remove(); });
+    createTone({ freq: base, vol: 60, pan: binaural ? -100 : 0 }, wasOn);
+    createTone({ freq: clampFreq(base + diff), vol: 60, pan: binaural ? 100 : 0 }, wasOn);
+    refreshGlobal();
+    updateHash();
+    kickViz();
+    status.textContent = binaural ? 'Binaural creado' : 'Batido creado';
+  }
+  $<HTMLButtonElement>('beat').addEventListener('click', () => createPair(false));
+  $<HTMLButtonElement>('binaural').addEventListener('click', () => createPair(true));
+
+  // ---------- descarga WAV ----------
+  const wavBtn = $<HTMLButtonElement>('wav');
+  wavBtn.addEventListener('click', async () => {
+    const on = tones.filter((t) => t.on);
+    const list = (on.length ? on : tones).map(({ freq, wave, vol, pan }) => ({ freq, wave, vol, pan }));
+    if (!list.length) return;
+    wavBtn.disabled = true;
+    wavBtn.textContent = 'Generando…';
+    try {
+      await downloadWav('mezcla-de-tonos.wav', Number($<HTMLSelectElement>('wav-time').value), 2, (c, out) => {
+        const bus = c.createGain();
+        bus.gain.value = volumeToGain(masterVal);
+        bus.connect(c.createDynamicsCompressor()).connect(out);
+        for (const t of list) {
+          const o = c.createOscillator();
+          const g = c.createGain();
+          const p = c.createStereoPanner();
+          o.type = t.wave;
+          o.frequency.value = t.freq;
+          g.gain.value = volumeToGain(t.vol);
+          p.pan.value = t.pan / 100;
+          o.connect(g).connect(p).connect(bus);
+          o.start();
+        }
+      });
+    } catch {
+      window.alert('No se pudo generar el archivo. Prueba con una duración menor.');
+    }
+    wavBtn.disabled = false;
+    wavBtn.textContent = 'Descargar WAV';
+  });
+
   function setMaster(v: number, persist = true) {
     masterVal = v;
     masterInput.value = String(v);
     masterOut.textContent = `${v}%`;
-    if (master && ctx) master.gain.setTargetAtTime(volToGain(v), ctx.currentTime, 0.015);
+    if (master && ctx) master.gain.setTargetAtTime(volumeToGain(v), ctx.currentTime, 0.015);
     if (persist) {
       try { localStorage.setItem('multi-master', String(v)); } catch { /* sin storage */ }
     }
@@ -537,7 +572,7 @@ import Visualizer from './Visualizer.astro';
     const active = tones.filter((t) => t.on);
     viz.setInfo(active.length === 0
       ? 'Sin sonido'
-      : `${active.length} ${active.length === 1 ? 'tono' : 'tonos'}: ${active.map((t) => `${fmt(t.freq)} Hz`).join(' + ')}`);
+      : `${active.length} ${active.length === 1 ? 'tono' : 'tonos'}: ${active.map((t) => `${formatFreq(t.freq)} Hz`).join(' + ')}`);
   }
 
   function kickViz() {

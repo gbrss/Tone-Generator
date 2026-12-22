@@ -1,9 +1,11 @@
 ---
 // Componente principal del generador de tonos (Web Audio API).
 import Visualizer from './Visualizer.astro';
+import '../styles/controls.css';
+import { NOTE_NAMES } from '../lib/notes';
 ---
 
-<section class="gen" aria-label="Generador de tonos">
+<section class="gen card" aria-label="Generador de tonos">
   <div class="top">
     <button id="play" class="btn play" type="button" aria-pressed="false">
       <span class="icon" aria-hidden="true">▶</span>
@@ -23,6 +25,8 @@ import Visualizer from './Visualizer.astro';
       <span class="unit">Hz</span>
     </div>
   </div>
+
+  <p id="note" class="note"></p>
 
   <Visualizer />
 
@@ -71,19 +75,68 @@ import Visualizer from './Visualizer.astro';
     <output id="volume-out">27%</output>
   </div>
 
+  <details class="tool">
+    <summary>Notas musicales</summary>
+    <div class="tool-row">
+      <label>Nota
+        <select id="note-name">
+          {NOTE_NAMES.map((n, i) => <option value={i} selected={i === 9}>{n}</option>)}
+        </select>
+      </label>
+      <label>Octava
+        <select id="note-octave">
+          {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((o) => <option value={o} selected={o === 4}>{o}</option>)}
+        </select>
+      </label>
+      <label>Afinación (La4)
+        <select id="note-a4">
+          <option value="440">440 Hz</option>
+          <option value="432">432 Hz</option>
+        </select>
+      </label>
+    </div>
+  </details>
+
+  <details class="tool">
+    <summary>Barrido de frecuencias</summary>
+    <div class="tool-row">
+      <label>Desde (Hz)<input id="sweep-from" type="text" inputmode="decimal" value="20" /></label>
+      <label>Hasta (Hz)<input id="sweep-to" type="text" inputmode="decimal" value="20000" /></label>
+      <label>Duración (s)<input id="sweep-time" type="number" min="1" max="600" value="10" /></label>
+      <label>Escala
+        <select id="sweep-curve">
+          <option value="log">Logarítmica</option>
+          <option value="linear">Lineal</option>
+        </select>
+      </label>
+      <label class="check"><input id="sweep-loop" type="checkbox" /> Repetir</label>
+      <button id="sweep" class="btn" type="button" aria-pressed="false">Iniciar barrido</button>
+      <button id="sweep-wav" class="btn" type="button">Descargar barrido WAV</button>
+    </div>
+  </details>
+
+  <details class="tool">
+    <summary>Descargar este tono (WAV)</summary>
+    <div class="tool-row">
+      <label>Duración
+        <select id="wav-time">
+          <option value="5">5 s</option>
+          <option value="10" selected>10 s</option>
+          <option value="30">30 s</option>
+          <option value="60">60 s</option>
+          <option value="300">5 min</option>
+        </select>
+      </label>
+      <button id="wav" class="btn" type="button">Descargar WAV</button>
+    </div>
+    <p class="tool-note">El archivo usa la frecuencia, la onda y el volumen actuales.</p>
+  </details>
+
   <p class="hint">Atajos: <kbd>Espacio</kbd> reproducir/detener · <kbd>←</kbd><kbd>→</kbd> ajuste · <kbd>Shift</kbd> ±1 Hz · <kbd>Ctrl</kbd> ±0,01 Hz · <kbd>Ctrl</kbd>+<kbd>Shift</kbd> ±0,001 Hz</p>
   <p id="status" class="sr-only" aria-live="polite"></p>
 </section>
 
 <style>
-  .gen {
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 20px;
-    display: grid;
-    gap: 16px;
-  }
   .top { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
   .readout {
     display: flex; align-items: baseline; gap: 8px;
@@ -99,28 +152,10 @@ import Visualizer from './Visualizer.astro';
   #freq-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   .unit { font-size: 1.3rem; color: var(--muted); }
 
-  .btn {
-    appearance: none; cursor: pointer;
-    background: var(--panel-2); color: var(--text);
-    border: 1px solid var(--border); border-radius: 10px;
-    padding: 10px 16px; font: inherit; font-weight: 500;
-    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-    transition: background 0.12s, border-color 0.12s, transform 0.05s;
-    user-select: none;
-  }
-  .btn:hover { border-color: var(--accent); }
-  .btn:active { transform: translateY(1px); }
-  .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .btn.play { font-size: 1.15rem; padding: 14px 22px; }
   .btn.small { width: 44px; padding: 8px 0; font-size: 1.3rem; line-height: 1; }
-  .btn.play {
-    background: var(--accent-2); border-color: var(--accent-2); color: #fff;
-    min-width: 170px; font-size: 1.15rem; padding: 14px 22px;
-  }
-  .btn.play[aria-pressed='true'] { background: #c0392b; border-color: #c0392b; }
-
   .slider-row { display: flex; align-items: center; gap: 10px; }
   .slider-row input[type='range'] { flex: 1; }
-  input[type='range'] { accent-color: var(--accent); height: 28px; cursor: pointer; }
 
   .row { display: flex; gap: 10px; flex-wrap: wrap; }
   .waves .btn { flex: 1; min-width: 120px; flex-direction: column; gap: 4px; padding: 10px 8px; font-size: 0.85rem; }
@@ -131,22 +166,18 @@ import Visualizer from './Visualizer.astro';
   .volume-row input { flex: 1; }
   .volume-row output { min-width: 44px; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
 
-  .hint { margin: 0; font-size: 0.82rem; color: var(--muted); }
-  .sr-only {
-    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
-    overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
-  }
+  .note { margin: -8px 0 0; text-align: right; color: var(--muted); font-size: 0.9rem; font-variant-numeric: tabular-nums; }
 </style>
 
 <script>
   import { initVisualizer } from '../lib/visualizer';
 
-  type Wave = 'sine' | 'square' | 'sawtooth' | 'triangle';
-
-  const MIN_F = 1;
-  const MAX_F = 22000;
-  const SLIDER_MAX = 1000;
-  const WAVES: Wave[] = ['sine', 'square', 'sawtooth', 'triangle'];
+  import {
+    SLIDER_MAX, WAVE_NAMES, type Wave,
+    clampFreq, createAnalyser, formatFreq, freqToSlider, isWave, parseFreq, round3, sliderToFreq, volumeToGain,
+  } from '../lib/audio';
+  import { NOTE_NAMES, nearestNote, noteToFreq } from '../lib/notes';
+  import { downloadWav } from '../lib/wav';
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const playBtn = $<HTMLButtonElement>('play');
@@ -171,24 +202,12 @@ import Visualizer from './Visualizer.astro';
   let gain: GainNode | null = null;
   let analyser: AnalyserNode | null = null;
 
-  // ---------- utilidades ----------
-  const clamp = (f: number) => Math.min(MAX_F, Math.max(MIN_F, f));
-  const round3 = (f: number) => Math.round(f * 1000) / 1000;
-  const sliderToFreq = (p: number) => MIN_F * Math.pow(MAX_F / MIN_F, p / SLIDER_MAX);
-  const freqToSlider = (f: number) => (SLIDER_MAX * Math.log(f / MIN_F)) / Math.log(MAX_F / MIN_F);
-  const volumeToGain = (v: number) => Math.pow(v / 100, 2);
-  const formatFreq = (f: number) => String(round3(f));
-
   // ---------- audio ----------
   function startAudio() {
     ctx ??= new AudioContext();
     void ctx.resume();
     if (!analyser) {
-      analyser = ctx.createAnalyser();
-      analyser.fftSize = 8192;
-      analyser.smoothingTimeConstant = 0.8;
-      analyser.minDecibels = -100;
-      analyser.maxDecibels = -10;
+      analyser = createAnalyser(ctx);
     }
     osc = ctx.createOscillator();
     gain = ctx.createGain();
@@ -216,6 +235,7 @@ import Visualizer from './Visualizer.astro';
   }
 
   function setPlaying(p: boolean) {
+    if (!p) endSweep();
     playing = p;
     if (p) startAudio(); else stopAudio();
     playBtn.setAttribute('aria-pressed', String(p));
@@ -237,10 +257,13 @@ import Visualizer from './Visualizer.astro';
 
   function setFrequency(f: number, source: 'slider' | 'input' | 'other' = 'other') {
     if (!Number.isFinite(f)) return;
-    freq = round3(clamp(f));
+    // cualquier cambio manual de frecuencia cancela el barrido
+    endSweep();
+    freq = round3(clampFreq(f));
     if (source !== 'input') freqInput.value = formatFreq(freq);
     if (source !== 'slider') slider.value = String(Math.round(freqToSlider(freq)));
     if (osc && ctx) osc.frequency.setTargetAtTime(freq, ctx.currentTime, 0.01);
+    showNote();
     updateHash();
     updateInfo();
   }
@@ -266,7 +289,7 @@ import Visualizer from './Visualizer.astro';
   slider.addEventListener('input', () => setFrequency(sliderToFreq(Number(slider.value)), 'slider'));
   // mientras se escribe en el campo
   freqInput.addEventListener('input', () => {
-    const f = parseFloat(freqInput.value.replace(',', '.'));
+    const f = parseFreq(freqInput.value);
     if (Number.isFinite(f) && f > 0) setFrequency(f, 'input');
   });
   // al terminar, normaliza el texto
@@ -303,13 +326,13 @@ import Visualizer from './Visualizer.astro';
 
     if (e.code === 'Space') {
       // Un botón o enlace con foco conserva su comportamiento normal
-      if (t === freqInput || t.closest('button, a, select, textarea')) return;
+      if (t.closest('input:not([type="range"]), button, a, select, textarea, summary')) return;
       e.preventDefault();
       if (!e.repeat) setPlaying(!playing);
       return;
     }
 
-    if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && t !== freqInput && t !== volume) {
+    if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && t !== volume && !t.closest('input:not([type="range"]), select')) {
       e.preventDefault();
       const dir = e.key === 'ArrowRight' ? 1 : -1;
       if (e.ctrlKey || e.metaKey) {
@@ -340,19 +363,148 @@ import Visualizer from './Visualizer.astro';
     const raw = decodeURIComponent(location.hash.replace(/^#/, ''));
     if (!raw) return;
     const [fPart, wPart] = raw.split(',');
-    const f = parseFloat(fPart.replace(',', '.'));
+    const f = parseFreq(fPart);
     if (Number.isFinite(f) && f > 0) setFrequency(f);
-    setWave(wPart && (WAVES as string[]).includes(wPart) ? (wPart as Wave) : 'sine');
+    setWave(isWave(wPart) ? wPart : 'sine');
   }
   window.addEventListener('hashchange', applyHash);
 
+  // ---------- notas ----------
+  const noteName = $<HTMLSelectElement>('note-name');
+  const noteOctave = $<HTMLSelectElement>('note-octave');
+  const noteA4 = $<HTMLSelectElement>('note-a4');
+  const noteOut = $<HTMLParagraphElement>('note');
+
+  function showNote() {
+    const n = nearestNote(freq, Number(noteA4.value));
+    const cents = n.cents === 0 ? '' : ` ${n.cents > 0 ? '+' : ''}${n.cents} cents`;
+    noteOut.textContent = `≈ ${NOTE_NAMES[n.note]}${n.octave}${cents} (La4 = ${noteA4.value} Hz)`;
+  }
+
+  function playNote() {
+    setFrequency(noteToFreq(Number(noteName.value), Number(noteOctave.value), Number(noteA4.value)));
+  }
+  noteName.addEventListener('change', playNote);
+  noteOctave.addEventListener('change', playNote);
+  noteA4.addEventListener('change', showNote);
+
+  // ---------- barrido ----------
+  const sweepBtn = $<HTMLButtonElement>('sweep');
+  const sweepFrom = $<HTMLInputElement>('sweep-from');
+  const sweepTo = $<HTMLInputElement>('sweep-to');
+  const sweepTime = $<HTMLInputElement>('sweep-time');
+  const sweepCurve = $<HTMLSelectElement>('sweep-curve');
+  const sweepLoop = $<HTMLInputElement>('sweep-loop');
+  let sweepRaf = 0;
+  let sweeping = false;
+
+  function sweepSettings() {
+    const a = parseFreq(sweepFrom.value);
+    const b = parseFreq(sweepTo.value);
+    const from = clampFreq(Number.isFinite(a) ? a : 20);
+    const to = clampFreq(Number.isFinite(b) ? b : 20000);
+    const seconds = Math.min(600, Math.max(1, Number(sweepTime.value) || 10));
+    sweepFrom.value = formatFreq(from);
+    sweepTo.value = formatFreq(to);
+    sweepTime.value = String(seconds);
+    const log = sweepCurve.value === 'log';
+    const at = (k: number) => (log ? from * Math.pow(to / from, k) : from + (to - from) * k);
+    const schedule = (param: AudioParam, start: number) => {
+      param.cancelScheduledValues(start);
+      param.setValueAtTime(from, start);
+      if (log) param.exponentialRampToValueAtTime(to, start + seconds);
+      else param.linearRampToValueAtTime(to, start + seconds);
+    };
+    return { from, to, seconds, at, schedule };
+  }
+
+  function endSweep() {
+    if (!sweeping) return;
+    sweeping = false;
+    cancelAnimationFrame(sweepRaf);
+    if (osc && ctx) {
+      osc.frequency.cancelScheduledValues(ctx.currentTime);
+      osc.frequency.setValueAtTime(freq, ctx.currentTime);
+    }
+    sweepBtn.setAttribute('aria-pressed', 'false');
+    sweepBtn.textContent = 'Iniciar barrido';
+  }
+
+  function startSweep() {
+    const s = sweepSettings();
+    setFrequency(s.from);
+    if (!playing) setPlaying(true);
+    if (!osc || !ctx) return;
+    sweeping = true;
+    sweepBtn.setAttribute('aria-pressed', 'true');
+    sweepBtn.textContent = 'Detener barrido';
+    let start = ctx.currentTime;
+    s.schedule(osc.frequency, start);
+    const step = () => {
+      if (!sweeping || !ctx || !osc) return;
+      let k = (ctx.currentTime - start) / s.seconds;
+      if (k >= 1 && sweepLoop.checked) {
+        start = ctx.currentTime;
+        s.schedule(osc.frequency, start);
+        k = 0;
+      }
+      freq = round3(s.at(Math.min(1, k)));
+      freqInput.value = formatFreq(freq);
+      slider.value = String(Math.round(freqToSlider(freq)));
+      showNote();
+      updateInfo();
+      if (k >= 1) {
+        endSweep();
+        updateHash();
+        return;
+      }
+      sweepRaf = requestAnimationFrame(step);
+    };
+    sweepRaf = requestAnimationFrame(step);
+  }
+
+  sweepBtn.addEventListener('click', () => {
+    if (sweeping) setPlaying(false);
+    else startSweep();
+  });
+
+  // ---------- descarga WAV ----------
+  async function exportWav(button: HTMLButtonElement, name: string, seconds: number, set: (p: AudioParam) => void) {
+    const label = button.textContent;
+    button.disabled = true;
+    button.textContent = 'Generando…';
+    try {
+      await downloadWav(name, seconds, 1, (c, out) => {
+        const o = c.createOscillator();
+        const g = c.createGain();
+        o.type = wave;
+        set(o.frequency);
+        g.gain.value = volumeToGain(Number(volume.value));
+        o.connect(g).connect(out);
+        o.start();
+      });
+    } catch {
+      window.alert('No se pudo generar el archivo. Prueba con una duración menor.');
+    }
+    button.disabled = false;
+    button.textContent = label;
+  }
+
+  const wavBtn = $<HTMLButtonElement>('wav');
+  wavBtn.addEventListener('click', () => {
+    const f = freq;
+    void exportWav(wavBtn, `tono-${formatFreq(f)}Hz-${wave}.wav`, Number($<HTMLSelectElement>('wav-time').value), (p) => {
+      p.value = f;
+    });
+  });
+  const sweepWavBtn = $<HTMLButtonElement>('sweep-wav');
+  sweepWavBtn.addEventListener('click', () => {
+    const s = sweepSettings();
+    const name = `barrido-${formatFreq(s.from)}-${formatFreq(s.to)}Hz.wav`;
+    void exportWav(sweepWavBtn, name, s.seconds, (p) => s.schedule(p, 0));
+  });
+
   // ---------- gráfico (módulo compartido) ----------
-  const WAVE_NAMES: Record<Wave, string> = {
-    sine: 'sinusoidal',
-    square: 'cuadrada',
-    sawtooth: 'diente de sierra',
-    triangle: 'triangular',
-  };
   const viz = initVisualizer(document.querySelector<HTMLElement>('[data-viz]')!, {
     getAnalyser: () => analyser,
     getMarkers: () => (playing ? [freq] : []),

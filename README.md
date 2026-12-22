@@ -45,13 +45,18 @@ Está inspirado en las funciones del [Online Tone Generator de Szynalski](https:
 - 📈 **Gráfico en tiempo real** en ambos generadores (tono simple y múltiples tonos), con dos vistas:
   - **Onda:** osciloscopio de la señal combinada, con disparo por cruce por cero para que la imagen no tiemble (se ven los batidos y la suma de ondas).
   - **Espectro:** analizador de frecuencias en escala logarítmica (20 Hz – 22 kHz) con una marca punteada sobre cada tono encendido.
+- 🎵 **Notas musicales**: elige nota y octava, con afinación La4 = 440 o 432 Hz, y ve la nota más cercana a la frecuencia actual.
+- 🔁 **Barrido de frecuencias** logarítmico o lineal, con duración y repetición.
+- 🥁 **Batido y binaural** predefinidos en el generador múltiple.
+- 💾 **Descarga en WAV** del tono, del barrido o de la mezcla (16 bits, 48 kHz).
+- 📲 **PWA**: se puede instalar y funciona sin conexión.
 - 📚 Textos informativos en español: instrucciones, usos (afinación, pruebas de audio, tinnitus, tonos de 40 Hz) y advertencia de volumen.
 
 ## Stack
 
 | Tecnología | Uso |
 | --- | --- |
-| [Astro 5](https://astro.build) | Framework, salida 100 % estática |
+| [Astro 7](https://astro.build) | Framework, salida 100 % estática |
 | TypeScript | Lógica del cliente (`<script>` de Astro) |
 | Web Audio API | Generación de audio (`OscillatorNode` + `GainNode`) |
 | CSS nativo | Estilos con variables y `color-mix`, sin librerías de UI |
@@ -60,7 +65,7 @@ No usa React, Vue ni ninguna otra librería de componentes: la interactividad es
 
 ## Requisitos
 
-- **Node.js** 18.20+ o 20.3+ (versión mínima que pide Astro 5). Se recomienda una LTS reciente.
+- **Node.js** 22.23.4 o superior (versión mínima que pide Astro 7).
 - **npm** (o pnpm / yarn, si prefieres).
 
 ## Instalación y uso
@@ -101,6 +106,8 @@ npm run preview   # sirve dist/ localmente para probarla
 tone-generator/
 ├── astro.config.mjs              # Configuración de Astro
 ├── package.json
+├── .node-version                 # Versión de Node para el despliegue
+├── public/                       # Imagen para compartir, iconos y manifest
 ├── tsconfig.json                 # Extiende astro/tsconfigs/strict
 ├── .gitignore
 ├── README.md
@@ -111,7 +118,14 @@ tone-generator/
     │   ├── ToneGenerator.astro       # Generador de un tono: interfaz + lógica de audio
     │   ├── MultiToneGenerator.astro  # Generador múltiple: lista de tonos y mezcla de audio
     │   └── Visualizer.astro          # Marcado y estilos del gráfico (compartido)
+    ├── integrations/
+    │   └── service-worker.mjs        # Genera sw.js tras el build (uso sin conexión)
+    ├── styles/
+    │   └── controls.css              # Estilos comunes de los generadores
     ├── lib/
+    │   ├── audio.ts                  # Constantes y utilidades de audio compartidas
+    │   ├── notes.ts                  # Notas musicales
+    │   ├── wav.ts                    # Exportación a WAV
     │   └── visualizer.ts             # Dibujo del osciloscopio y el espectro (canvas, compartido)
     └── pages/
         ├── index.astro               # Tono simple: textos, advertencia e instrucciones
