@@ -189,14 +189,15 @@ import Visualizer from './Visualizer.astro';
       analyser.smoothingTimeConstant = 0.8;
       analyser.minDecibels = -100;
       analyser.maxDecibels = -10;
-      analyser.connect(ctx.destination);
     }
     osc = ctx.createOscillator();
     gain = ctx.createGain();
     osc.type = wave;
     osc.frequency.value = freq;
     gain.gain.value = 0;
-    osc.connect(gain).connect(analyser);
+    osc.connect(gain).connect(ctx.destination);
+    // El gráfico toma la señal antes del volumen para que la onda se vea completa.
+    osc.connect(analyser);
     osc.start();
     // rampa corta para evitar "clics"
     gain.gain.setTargetAtTime(volumeToGain(Number(volume.value)), ctx.currentTime, 0.015);
@@ -225,9 +226,13 @@ import Visualizer from './Visualizer.astro';
   }
 
   // ---------- estado / UI ----------
+  const currentHash = () => '#' + formatFreq(freq) + (wave !== 'sine' ? ',' + wave : '');
+
+  // Con retardo: Safari limita cuántas veces se puede reescribir la URL.
+  let hashTimer = 0;
   function updateHash() {
-    const h = '#' + formatFreq(freq) + (wave !== 'sine' ? ',' + wave : '');
-    history.replaceState(null, '', h);
+    window.clearTimeout(hashTimer);
+    hashTimer = window.setTimeout(() => history.replaceState(null, '', currentHash()), 300);
   }
 
   function setFrequency(f: number, source: 'slider' | 'input' | 'other' = 'other') {
@@ -281,7 +286,7 @@ import Visualizer from './Visualizer.astro';
   volume.addEventListener('input', () => setVolume(Number(volume.value)));
 
   copyBtn.addEventListener('click', async () => {
-    const url = `${location.origin}${location.pathname}#${formatFreq(freq)}${wave !== 'sine' ? ',' + wave : ''}`;
+    const url = `${location.origin}${location.pathname}${currentHash()}`;
     const original = copyBtn.textContent;
     try {
       await navigator.clipboard.writeText(url);
@@ -295,15 +300,16 @@ import Visualizer from './Visualizer.astro';
   // Atajos de teclado
   document.addEventListener('keydown', (e) => {
     const t = e.target as HTMLElement;
-    const typing = t === freqInput;
 
-    if (e.code === 'Space' && !typing) {
+    if (e.code === 'Space') {
+      // Un botón o enlace con foco conserva su comportamiento normal
+      if (t === freqInput || t.closest('button, a, select, textarea')) return;
       e.preventDefault();
-      setPlaying(!playing);
+      if (!e.repeat) setPlaying(!playing);
       return;
     }
 
-    if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !typing) {
+    if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && t !== freqInput && t !== volume) {
       e.preventDefault();
       const dir = e.key === 'ArrowRight' ? 1 : -1;
       if (e.ctrlKey || e.metaKey) {
@@ -317,9 +323,9 @@ import Visualizer from './Visualizer.astro';
     }
   });
 
-  // Evita que Espacio sobre un botón con foco lo active dos veces
-  document.addEventListener('keyup', (e) => {
-    if (e.code === 'Space' && (e.target as HTMLElement) !== freqInput) e.preventDefault();
+  // Tras un clic con mouse o dedo se suelta el foco, para que Espacio siga reproduciendo/deteniendo
+  document.addEventListener('click', (e) => {
+    if (e.detail > 0) (e.target as HTMLElement).closest('button')?.blur();
   });
 
   // Enlaces internos (p. ej. "40 Hz") desde el texto de la página
@@ -336,7 +342,7 @@ import Visualizer from './Visualizer.astro';
     const [fPart, wPart] = raw.split(',');
     const f = parseFloat(fPart.replace(',', '.'));
     if (Number.isFinite(f) && f > 0) setFrequency(f);
-    if (wPart && (WAVES as string[]).includes(wPart)) setWave(wPart as Wave);
+    setWave(wPart && (WAVES as string[]).includes(wPart) ? (wPart as Wave) : 'sine');
   }
   window.addEventListener('hashchange', applyHash);
 

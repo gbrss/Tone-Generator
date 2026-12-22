@@ -251,6 +251,7 @@ import Visualizer from './Visualizer.astro';
   // ---------- audio ----------
   let ctx: AudioContext | null = null;
   let master: GainNode | null = null;
+  let mix: GainNode | null = null;
   let analyser: AnalyserNode | null = null;
 
   function ensureCtx(): AudioContext {
@@ -265,9 +266,12 @@ import Visualizer from './Visualizer.astro';
       analyser.smoothingTimeConstant = 0.8;
       analyser.minDecibels = -100;
       analyser.maxDecibels = -10;
+      // El gráfico toma la mezcla antes del volumen general para que la onda se vea bien.
+      mix = ctx.createGain();
+      mix.connect(analyser);
+      mix.connect(master);
       master.connect(comp);
-      comp.connect(analyser);
-      analyser.connect(ctx.destination);
+      comp.connect(ctx.destination);
     }
     void ctx.resume();
     return ctx;
@@ -285,7 +289,7 @@ import Visualizer from './Visualizer.astro';
     panner.pan.value = t.pan / 100;
     osc.connect(gain);
     gain.connect(panner);
-    panner.connect(master!);
+    panner.connect(mix!);
     osc.start();
     gain.gain.setTargetAtTime(volToGain(t.vol), c.currentTime, 0.015);
     t.osc = osc;
@@ -342,8 +346,11 @@ import Visualizer from './Visualizer.astro';
     return `#m=${masterVal}&t=${list}`;
   }
 
+  // Con retardo: Safari limita cuántas veces se puede reescribir la URL.
+  let hashTimer = 0;
   function updateHash() {
-    history.replaceState(null, '', serialize());
+    window.clearTimeout(hashTimer);
+    hashTimer = window.setTimeout(() => history.replaceState(null, '', serialize()), 300);
   }
 
   function setOn(t: Tone, on: boolean) {
@@ -507,6 +514,11 @@ import Visualizer from './Visualizer.astro';
     window.setTimeout(() => { copyBtn.textContent = original; }, 1500);
   });
 
+  // Tras un clic con mouse o dedo se suelta el foco, para que Espacio siga funcionando
+  document.addEventListener('click', (e) => {
+    if (e.detail > 0) (e.target as HTMLElement).closest('button')?.blur();
+  });
+
   // Espacio: reproducir/detener todos (solo si el foco no está en un control)
   document.addEventListener('keydown', (e) => {
     if (e.code === 'Space' && e.target === document.body && tones.length > 0) {
@@ -561,6 +573,17 @@ import Visualizer from './Visualizer.astro';
     }
     return created > 0;
   }
+
+  // Pegar otro enlace en la misma pestaña reemplaza la configuración
+  window.addEventListener('hashchange', () => {
+    if (!new URLSearchParams(location.hash.slice(1)).get('t')) return;
+    window.clearTimeout(hashTimer);
+    tones.splice(0).forEach((t) => { stopTone(t); t.el.remove(); });
+    loadFromHash();
+    refreshGlobal();
+    updateHash();
+    kickViz();
+  });
 
   try {
     const saved = localStorage.getItem('multi-master');

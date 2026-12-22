@@ -172,6 +172,7 @@ El audio se construye con un grafo mínimo de la Web Audio API:
 
 ```text
 OscillatorNode ──▶ GainNode ──▶ AudioContext.destination
+       └────────▶ AnalyserNode (gráfico)
 ```
 
 Detalles de implementación:
@@ -181,8 +182,8 @@ Detalles de implementación:
 - **Precisión**: la frecuencia se redondea a 3 decimales y se limita al rango 1–22.000 Hz.
 - **Volumen**: la ganancia es `(volumen / 100)²`, de modo que el control se siente más lineal para el oído. El valor se guarda en `localStorage` (con `try/catch`, por si el almacenamiento está bloqueado).
 - **Un solo `AudioContext`**: se crea la primera vez que se pulsa Reproducir y se reutiliza después.
-- **Generador múltiple**: cada tono es su propia cadena `OscillatorNode → GainNode → StereoPannerNode`, y todas confluyen en un `GainNode` general → `DynamicsCompressorNode` (evita saturación al sumar tonos) → `AnalyserNode` → salida.
-- **Gráfico**: un `requestAnimationFrame` lee el `AnalyserNode` (FFT de 8192) y dibuja en un `<canvas>` con soporte de pantallas de alta densidad. En el tono simple el analizador va entre el oscilador y la salida; en el múltiple, al final de la mezcla. La animación sigue unos 0,8 s tras detener el sonido (para que el gráfico decaiga a cero) y luego se detiene sola; también se pausa con la pestaña oculta.
+- **Generador múltiple**: cada tono es su propia cadena `OscillatorNode → GainNode → StereoPannerNode`, y todas confluyen en un nodo de mezcla (del que lee el `AnalyserNode`) → `GainNode` general → `DynamicsCompressorNode` (evita saturación al sumar tonos) → salida.
+- **Gráfico**: un `requestAnimationFrame` lee el `AnalyserNode` (FFT de 8192) y dibuja en un `<canvas>` con soporte de pantallas de alta densidad. El analizador toma la señal antes del volumen (general, en el múltiple), para que la onda se vea aunque el volumen esté bajo. La animación sigue unos 0,8 s tras detener el sonido (para que el gráfico decaiga a cero) y luego se detiene sola; también se pausa con la pestaña oculta.
 - **Comunicación entre componentes**: los enlaces del texto de `index.astro` disparan un `CustomEvent` (`tone:set-frequency`) que escucha el generador.
 
 ## Despliegue
@@ -245,4 +246,4 @@ Esta herramienta **no es un dispositivo médico** y no garantiza ningún efecto 
 ## Créditos y licencia
 
 - Inspirado en el [Online Tone Generator](https://www.szynalski.com/tone-generator/) de Tomasz P. Szynalski. Este proyecto es una reimplementación independiente; no incluye código ni recursos del sitio original.
-- Define aquí la licencia que prefieras para tu repositorio (por ejemplo MIT) y agrega el archivo `LICENSE` correspondiente.
+- Licencia [MIT](LICENSE).

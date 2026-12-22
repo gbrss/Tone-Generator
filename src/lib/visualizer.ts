@@ -120,9 +120,12 @@ export function initVisualizer(root: HTMLElement, opts: VisualizerOptions): Visu
     for (let i = 1; i < limit; i++) {
       if (timeBuf[i - 1] < 0 && timeBuf[i] >= 0) { start = i; break; }
     }
+    // Si la suma de varios tonos pasa de ±1, se reduce para que no se corte
+    let peak = 1;
+    for (const s of timeBuf) peak = Math.max(peak, Math.abs(s));
     for (let x = 0; x < cw; x++) {
       const v = timeBuf[start + Math.floor((x / cw) * SCOPE_SAMPLES)] || 0;
-      const y = mid - Math.max(-1, Math.min(1, v)) * mid * 0.92;
+      const y = mid - (v / peak) * mid * 0.92;
       if (x === 0) g.moveTo(x, y); else g.lineTo(x, y);
     }
     g.stroke();
